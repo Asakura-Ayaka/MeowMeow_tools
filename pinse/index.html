@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拼色色卡生成器 · 原创圈水印上色</title>
+<style>
+  /* 洛可可信笺风：雾蓝、银蓝、奶白、细金线（只模仿 Trianon 的界面气质，不使用其素材） */
+  :root{--mist:#aebfd8;--silver:#c9d2e4;--ivory:#f7f3ea;--paper:#fdfbf5;--ink:#33405e;--mut:#7d8aa5;--acc:#5b74b8;--gold:#b89b5e;--line:#d8deeb}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(160deg,#dfe6f2 0%,#eef1f7 45%,#f3eee2 100%);min-height:100vh}
+  header{max-width:1280px;margin:0 auto;padding:26px 22px 4px;text-align:center;position:relative}
+  header::before,header::after{content:"❦";color:var(--gold);font-size:18px;position:absolute;top:30px}
+  header::before{left:26px}header::after{right:26px;transform:scaleX(-1)}
+  h1{font-family:"Songti SC","STSong","SimSun",serif;font-size:30px;letter-spacing:.14em;margin:0 0 6px;font-weight:600}
+  header p{margin:0 auto;color:var(--mut);font-size:13px;line-height:1.7;max-width:640px}
+  main{display:grid;grid-template-columns:340px 1fr;gap:16px;max-width:1280px;margin:0 auto;padding:16px 22px 30px;align-items:start}
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:18px;position:relative;
+    box-shadow:0 10px 30px rgba(70,90,140,.12),inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--line)}
+  .panel h2{font-family:"Songti SC","STSong",serif;font-size:15px;letter-spacing:.1em;margin:0 0 10px;color:var(--ink)}
+  .panel h2::after{content:"";display:block;height:1px;margin-top:6px;background:linear-gradient(90deg,var(--gold),transparent)}
+  label.f{display:block;border:1.5px dashed var(--mist);border-radius:6px;padding:14px;text-align:center;cursor:pointer;font-size:13px;color:var(--mut);margin-bottom:10px;background:#f4f6fb;transition:.2s}
+  label.f:hover{border-color:var(--acc);background:#edf1f9}
+  label.f b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px;letter-spacing:.06em}
+  label.f.ok{border-color:var(--gold);border-style:solid;color:var(--acc);background:#f7f1e2}
+  input[type=file]{display:none}
+  .row{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0}
+  .row span{flex:0 0 86px;color:var(--mut)}
+  .row output{flex:0 0 34px;text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{flex:1;accent-color:var(--acc);min-width:0}
+  select{flex:1;padding:7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:0}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0;cursor:pointer;color:var(--ink)}
+  .toggle input{width:17px;height:17px;accent-color:var(--acc)}
+  button{border:1px solid var(--line);border-radius:6px;padding:11px 14px;font-size:14px;cursor:pointer;background:#eef1f8;color:var(--ink);transition:.15s}
+  button:hover{border-color:var(--mist);background:#e4eaf6}
+  button.primary{background:linear-gradient(180deg,#6d86c4,#546fae);color:#fff;width:100%;font-weight:600;letter-spacing:.2em;border-color:#546fae;box-shadow:0 6px 16px rgba(84,111,174,.35)}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  #palette{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{width:34px;height:34px;border-radius:50% 50% 50% 6px;border:1px solid rgba(51,64,94,.25);cursor:pointer;position:relative;box-shadow:inset 0 -3px 6px rgba(0,0,0,.12)}
+  .chip.off{opacity:.25}
+  .chip.off::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .hint{font-size:12px;color:var(--mut);line-height:1.6}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tabs button{padding:7px 14px;font-size:13px;border-radius:999px;background:transparent}
+  .tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  #stage{width:100%;border-radius:4px;border:1px solid var(--line);background:
+    conic-gradient(#dde3ef 25%,#f7f8fb 0 50%,#dde3ef 0 75%,#f7f8fb 0) 0 0/20px 20px;display:block}
+  #empty{color:var(--mut);font-size:13px;text-align:center;padding:56px 10px;line-height:1.9;font-family:"Songti SC","STSong",serif}
+  footer{max-width:1280px;margin:0 auto;padding:0 22px 26px;text-align:center;color:var(--mut);font-size:12px;line-height:1.7}
+  /* 平板竖屏 */
+  @media(max-width:1024px) and (orientation:portrait){
+    main{grid-template-columns:1fr}
+    .panel:last-child{order:-1}
+  }
+  /* 平板横屏 / 小电脑 */
+  @media(max-width:1100px) and (min-width:701px) and (orientation:landscape){
+    main{grid-template-columns:300px 1fr;padding:14px 16px 24px}
+    h1{font-size:25px}
+  }
+  /* 手机 */
+  @media(max-width:700px){
+    header{padding:18px 14px 2px}h1{font-size:23px}
+    header::before{left:10px}header::after{right:10px}
+    main{grid-template-columns:1fr;padding:12px 12px 84px;gap:12px}
+    .panel{padding:15px}
+    .row span{flex-basis:74px}
+    .chip{width:38px;height:38px}
+    button.primary{position:fixed;left:12px;right:12px;bottom:12px;width:auto;z-index:10;padding:14px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>拼色色卡生成器</h1>
+  <p>上传透明底水印图 + 底图（灵感图），自动从底图取色拼一张色卡。把色卡放进 Photopea，套上水印做剪切蒙版，就是文字设计上色那一步。深色默认低权重。</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>1. 上传图片</h2>
+    <label class="f" id="labWm"><b>水印图</b>透明底 PNG 最好<input type="file" id="inWm" accept="image/*"></label>
+    <label class="f" id="labBase"><b>底图 / 灵感图</b>从这里取色<input type="file" id="inBase" accept="image/*"></label>
+
+    <h2 style="margin-top:16px">2. 取色</h2>
+    <div class="row"><span>深色权重</span><input type="range" id="darkW" min="0" max="100" value="18"><output id="darkWo">18</output></div>
+    <div class="row"><span>颜色数量</span><input type="range" id="palN" min="4" max="24" value="12"><output id="palNo">12</output></div>
+    <label class="toggle"><input type="checkbox" id="excludeWhite">排除近白色（整块素材太浅看不见时打开）</label>
+    <div id="palette"></div>
+    <p class="hint">点色块可以禁用 / 启用某个颜色，禁用的不会被抽到。</p>
+
+    <h2 style="margin-top:16px">3. 拼色卡</h2>
+    <div class="row"><span>上色方式</span><select id="fillMode">
+      <option value="element">按素材块上色（无拼接线，推荐）</option>
+      <option value="rect">矩形拼块（p3 那种）</option>
+    </select></div>
+    <div class="row"><span>素材合并</span><input type="range" id="mergeD" min="0" max="80" value="26"><output id="mergeDo">26</output></div>
+    <p class="hint">素材合并：距离多近的碎片算同一块、共用一组颜色。调大则整组文字同色，调小则每个字各上各的。</p>
+    <div class="row"><span>拼块密度</span><input type="range" id="density" min="4" max="60" value="26"><output id="densityo">26</output></div>
+    <div class="row"><span>渐变比例</span><input type="range" id="gradP" min="0" max="100" value="55"><output id="gradPo">55</output></div>
+    <div class="row"><span>背景色</span><select id="bgMode">
+      <option value="accent">抽一个鲜艳色（像 p3 的蓝底）</option>
+      <option value="light">抽一个浅色</option>
+      <option value="white">白色</option>
+      <option value="transparent">透明</option>
+    </select></div>
+    <div class="row"><span>水印蒙版</span><select id="maskMode">
+      <option value="alpha">用透明通道（推荐）</option>
+      <option value="nonwhite">无透明底：非白色部分算设计</option>
+      <option value="darkcolor">无透明底：深色+彩色部分算设计</option>
+    </select></div>
+
+    <button class="primary" id="gen">随机生成一张</button>
+    <div class="btns">
+      <button id="dlCard">导出色卡 PNG</button>
+      <button id="dlMasked">导出蒙版预览 PNG</button>
+    </div>
+    <p class="hint" id="status">先传两张图。导出尺寸 = 水印图原始尺寸。</p>
+  </section>
+
+  <section class="panel">
+    <div class="tabs">
+      <button data-view="masked" class="on">剪切蒙版预览</button>
+      <button data-view="card">色卡原图</button>
+      <button data-view="wm">水印原图</button>
+      <button data-view="base">底图</button>
+    </div>
+    <div id="empty">传好水印图和底图后，这里会出预览。<br>蒙版预览就是色卡套进文字设计之后的样子（还没做浮雕和混合模式那一步）。</div>
+    <canvas id="stage" style="display:none"></canvas>
+  </section>
+</main>
+<footer>给原创圈打水印效果用的小工具，圈外人可以忽视。<br>图片只在本地浏览器处理，不上传服务器。</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+let wmImg=null, baseImg=null, palette=[], view='masked';
+const card=document.createElement('canvas'), masked=document.createElement('canvas');
+
+function loadImg(file){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+$('inWm').onchange=async e=>{if(!e.target.files[0])return;wmImg=await loadImg(e.target.files[0]);$('labWm').classList.add('ok');$('labWm').firstChild.textContent='水印图 ✓ '+wmImg.naturalWidth+'×'+wmImg.naturalHeight;maybeGen()};
+$('inBase').onchange=async e=>{if(!e.target.files[0])return;baseImg=await loadImg(e.target.files[0]);$('labBase').classList.add('ok');$('labBase').firstChild.textContent='底图 ✓';extractPalette();maybeGen()};
+
+for(const id of ['darkW','palN','density','gradP','mergeD']){
+  $(id).oninput=()=>{$(id+'o').textContent=$(id).value;
+    if(id==='darkW'||id==='palN'){extractPalette()}
+    if(id==='density'||id==='gradP'||id==='mergeD'){maybeGen()}};
+}
+$('excludeWhite').onchange=()=>{extractPalette();maybeGen()};
+$('bgMode').onchange=maybeGen; $('fillMode').onchange=()=>maybeGen();
+$('maskMode').onchange=()=>maybeGen();
+$('gen').onclick=()=>maybeGen(true);
+
+/* ---------- 取色：量化 + 深色降权 ---------- */
+function extractPalette(){
+  if(!baseImg)return;
+  const S=160, c=document.createElement('canvas');
+  const r=Math.min(S/baseImg.naturalWidth,S/baseImg.naturalHeight,1);
+  c.width=Math.max(1,baseImg.naturalWidth*r); c.height=Math.max(1,baseImg.naturalHeight*r);
+  const x=c.getContext('2d'); x.drawImage(baseImg,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height).data;
+  const darkW=$('darkW').value/100, buckets=new Map();
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]<200)continue;
+    const R=d[i],G=d[i+1],B=d[i+2];
+    const lum=(0.2126*R+0.7152*G+0.0722*B)/255;
+    const mx=Math.max(R,G,B),mn=Math.min(R,G,B),sat=mx? (mx-mn)/mx:0;
+    // 深色权重：lum 越低，权重越接近 darkW；亮色权重接近 1
+    let w=darkW+(1-darkW)*Math.pow(lum,1.6);
+    w*=0.75+0.5*sat;                       // 鲜艳色略加权，灰扑扑的略降
+    if($('excludeWhite').checked){if(lum>0.97)continue;if(lum>0.92)w*=0.15}
+    const key=((R>>4)<<8)|((G>>4)<<4)|(B>>4);
+    const b=buckets.get(key)||{r:0,g:0,b:0,w:0};
+    b.r+=R*w;b.g+=G*w;b.b+=B*w;b.w+=w;buckets.set(key,b);
+  }
+  let arr=[...buckets.values()].map(b=>({r:b.r/b.w,g:b.g/b.w,b:b.b/b.w,w:b.w}));
+  arr.sort((a,b)=>b.w-a.w);
+  // 贪心去重：和已选颜色太像的跳过
+  const picked=[];
+  for(const col of arr){
+    if(picked.some(p=>Math.hypot(p.r-col.r,p.g-col.g,p.b-col.b)<42))continue;
+    picked.push(col); if(picked.length>=$('palN').value)break;
+  }
+  palette=picked.map(c=>({...c,off:false}));
+  const box=$('palette');box.innerHTML='';
+  palette.forEach((c,i)=>{
+    const el=document.createElement('div');el.className='chip';
+    el.style.background=rgb(c);el.title=rgb(c);
+    el.onclick=()=>{c.off=!c.off;el.classList.toggle('off',c.off);maybeGen()};
+    box.appendChild(el);
+  });
+}
+const rgb=c=>`rgb(${c.r|0},${c.g|0},${c.b|0})`;
+const lumOf=c=>(0.2126*c.r+0.7152*c.g+0.0722*c.b)/255;
+const satOf=c=>{const mx=Math.max(c.r,c.g,c.b),mn=Math.min(c.r,c.g,c.b);return mx?(mx-mn)/mx:0};
+function usable(){const u=palette.filter(c=>!c.off);return u.length?u:palette}
+function pickColor(){
+  const u=usable(); if(!u.length)return{r:120,g:130,b:200};
+  let tot=0;const ws=u.map(c=>{const w=c.w;tot+=w;return w}); // w 已是 出现次数 × 深色降权
+  let t=Math.random()*tot;
+  for(let i=0;i<u.length;i++){t-=ws[i];if(t<=0)return u[i]}
+  return u[u.length-1];
+}
+
+/* ---------- 水印蒙版 alpha ---------- */
+function getMaskAlpha(W,H){
+  const t=document.createElement('canvas');t.width=W;t.height=H;
+  const tx=t.getContext('2d');tx.drawImage(wmImg,0,0);
+  const d=tx.getImageData(0,0,W,H).data, mode=$('maskMode').value;
+  const alpha=new Uint8Array(W*H);
+  if(mode==='alpha'){
+    for(let i=0,p=0;i<d.length;i+=4,p++)alpha[p]=d[i+3];
+  }else{
+    const lums=[];
+    for(let i=0;i<d.length;i+=16)lums.push((d[i]+d[i+1]+d[i+2])/3);
+    lums.sort((a,b)=>a-b);
+    const med=lums[Math.floor(lums.length/2)]||200;
+    for(let i=0,p=0;i<d.length;i+=4,p++){
+      const R=d[i],G=d[i+1],B=d[i+2],lum=(R+G+B)/3;
+      const mx=Math.max(R,G,B),mn=Math.min(R,G,B);
+      let a=mode==='nonwhite'?(Math.abs(lum-med)-16)*5+(mx-mn)*1.8:(med-lum-10)*4+(mx-mn)*2.2;
+      alpha[p]=Math.min(255,Math.max(0,a));
+    }
+  }
+  return alpha;
+}
+
+/* ---------- 按素材块上色：连通域分割 + 近邻合并 + 颜色外延 ----------
+   拼接线僵硬是因为矩形块的边界切过文字。这里先把水印按连通域拆成
+   一块块素材，距离近的碎片合并成一组，每组只用一组纯色/渐变；
+   再把每组的颜色向外延展到整张画布（多源 BFS 求最近组），
+   于是颜色边界只出现在素材之间的空白处，剪切蒙版后完全看不见，
+   素材内部只有平滑渐变，没有任何拼接线。 */
+function elementFill(W,H){
+  const alpha=getMaskAlpha(W,H);
+  const labels=new Int32Array(W*H).fill(-1), comps=[];
+  const stack=[];
+  for(let p=0;p<W*H;p++){
+    if(alpha[p]<=40||labels[p]>=0)continue;
+    const cid=comps.length;let minx=W,maxx=0,miny=H,maxy=0;
+    stack.length=0;stack.push(p);labels[p]=cid;
+    while(stack.length){
+      const q=stack.pop(),qx=q%W,qy=(q/W)|0;
+      if(qx<minx)minx=qx;if(qx>maxx)maxx=qx;if(qy<miny)miny=qy;if(qy>maxy)maxy=qy;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const nx=qx+dx,ny=qy+dy;
+        if(nx<0||ny<0||nx>=W||ny>=H)continue;
+        const np=ny*W+nx;
+        if(alpha[np]>40&&labels[np]<0){labels[np]=cid;stack.push(np)}
+      }
+    }
+    comps.push({minx,miny,maxx,maxy});
+  }
+  if(!comps.length)return false;
+  // 近邻合并：包围盒扩张 mergeD 后重叠的碎片算同一组
+  const D=+$('mergeD').value, parent=comps.map((_,i)=>i);
+  const find=a=>{while(parent[a]!==a){parent[a]=parent[parent[a]];a=parent[a]}return a};
+  for(let i=0;i<comps.length;i++)for(let j=i+1;j<comps.length;j++){
+    const a=comps[i],b=comps[j];
+    if(a.minx-D<=b.maxx&&b.minx-D<=a.maxx&&a.miny-D<=b.maxy&&b.miny-D<=a.maxy){
+      const ri=find(i),rj=find(j);if(ri!==rj)parent[rj]=ri;
+    }
+  }
+  const rootMap=new Map(),clusters=[],compCluster=new Int32Array(comps.length);
+  comps.forEach((c,i)=>{
+    const r=find(i);
+    if(!rootMap.has(r)){rootMap.set(r,clusters.length);clusters.push({...c})}
+    const k=rootMap.get(r);compCluster[i]=k;
+    const cl=clusters[k];
+    cl.minx=Math.min(cl.minx,c.minx);cl.miny=Math.min(cl.miny,c.miny);
+    cl.maxx=Math.max(cl.maxx,c.maxx);cl.maxy=Math.max(cl.maxy,c.maxy);
+  });
+  // 每组一组颜色：纯色或组内渐变
+  const gradP=$('gradP').value/100;
+  const fills=clusters.map(cl=>{
+    const c1=pickColor(),c2=pickColor(),ang=Math.random()*Math.PI*2;
+    const dx=Math.cos(ang),dy=Math.sin(ang);
+    const projs=[[cl.minx,cl.miny],[cl.maxx,cl.miny],[cl.minx,cl.maxy],[cl.maxx,cl.maxy]].map(([x,y])=>x*dx+y*dy);
+    return{c1,c2,dx,dy,lo:Math.min(...projs),hi:Math.max(...projs),grad:Math.random()<gradP};
+  });
+  // 多源 BFS：每个像素归最近的素材组
+  const owner=new Int32Array(W*H).fill(-1), queue=new Int32Array(W*H);
+  let qh=0,qt=0;
+  for(let p=0;p<W*H;p++)if(labels[p]>=0){owner[p]=compCluster[labels[p]];queue[qt++]=p}
+  while(qh<qt){
+    const q=queue[qh++],qx=q%W,qy=(q/W)|0,o=owner[q];
+    if(qy>0&&owner[q-W]<0){owner[q-W]=o;queue[qt++]=q-W}
+    if(qy<H-1&&owner[q+W]<0){owner[q+W]=o;queue[qt++]=q+W}
+    if(qx>0&&owner[q-1]<0){owner[q-1]=o;queue[qt++]=q-1}
+    if(qx<W-1&&owner[q+1]<0){owner[q+1]=o;queue[qt++]=q+1}
+  }
+  const x=card.getContext('2d'),id=x.createImageData(W,H),d=id.data;
+  for(let p=0;p<W*H;p++){
+    const f=fills[owner[p]],px=p%W,py=(p/W)|0;
+    let t=0;
+    if(f.grad)t=Math.min(1,Math.max(0,((px*f.dx+py*f.dy)-f.lo)/Math.max(1,f.hi-f.lo)));
+    const i=p*4;
+    d[i]=f.c1.r+(f.c2.r-f.c1.r)*t;
+    d[i+1]=f.c1.g+(f.c2.g-f.c1.g)*t;
+    d[i+2]=f.c1.b+(f.c2.b-f.c1.b)*t;
+    d[i+3]=255;
+  }
+  x.putImageData(id,0,0);
+  $('status').textContent=`识别出 ${comps.length} 个碎片，合并成 ${clusters.length} 组素材，每组一组颜色。换一张点「随机生成」。`;
+  return true;
+}
+
+/* ---------- 拼色卡 ---------- */
+function maybeGen(force){
+  if(!wmImg||!baseImg){show();return}
+  if(!palette.length)extractPalette();
+  const W=wmImg.naturalWidth,H=wmImg.naturalHeight;
+  card.width=W;card.height=H;
+  if($('fillMode').value==='element'&&elementFill(W,H)){renderMasked();show();return}
+  const x=card.getContext('2d');
+  const bgMode=$('bgMode').value, u=usable();
+  if(bgMode==='transparent'){x.clearRect(0,0,W,H)}
+  else{
+    let bg;
+    if(bgMode==='white')bg={r:255,g:255,b:255};
+    else if(bgMode==='light'){const s=[...u].sort((a,b)=>lumOf(b)-lumOf(a));bg=s[Math.floor(Math.random()*Math.min(3,s.length))]}
+    else{const s=[...u].sort((a,b)=>satOf(b)-satOf(a));bg=s[Math.floor(Math.random()*Math.min(3,s.length))]}
+    x.fillStyle=rgb(bg);x.fillRect(0,0,W,H);
+  }
+  const n=+$('density').value, gradP=$('gradP').value/100;
+  for(let i=0;i<n;i++){
+    const bw=W*(0.06+Math.random()*0.26), bh=H*(0.04+Math.random()*0.20);
+    const bx=Math.random()*(W-bw*0.4)-bw*0.2, by=Math.random()*(H-bh*0.4)-bh*0.2;
+    const c1=pickColor(), c2=pickColor(), roll=Math.random();
+    if(roll<gradP){ // 渐变块
+      const horiz=Math.random()<0.35;
+      const g=horiz?x.createLinearGradient(bx,0,bx+bw,0):x.createLinearGradient(0,by,0,by+bh);
+      g.addColorStop(0,rgb(c1));g.addColorStop(1,rgb(c2));
+      x.fillStyle=g;x.fillRect(bx,by,bw,bh);
+    }else if(roll<gradP+0.22){ // 拼色：一条块切两半
+      if(Math.random()<0.5){x.fillStyle=rgb(c1);x.fillRect(bx,by,bw/2,bh);x.fillStyle=rgb(c2);x.fillRect(bx+bw/2,by,bw/2,bh)}
+      else{x.fillStyle=rgb(c1);x.fillRect(bx,by,bw,bh/2);x.fillStyle=rgb(c2);x.fillRect(bx,by+bh/2,bw,bh/2)}
+    }else{ // 纯色块
+      x.fillStyle=rgb(c1);x.fillRect(bx,by,bw,bh);
+    }
+  }
+  renderMasked(); show();
+  $('status').textContent='生成好了。不满意就再点一次「随机生成一张」，每张都不一样。';
+}
+
+/* ---------- 蒙版预览：色卡 × 水印 alpha ---------- */
+function renderMasked(){
+  if(!wmImg||!card.width)return;
+  const W=wmImg.naturalWidth,H=wmImg.naturalHeight;
+  masked.width=W;masked.height=H;
+  const x=masked.getContext('2d');
+  x.clearRect(0,0,W,H);x.drawImage(card,0,0);
+  const mode=$('maskMode').value;
+  if(mode==='alpha'){
+    x.globalCompositeOperation='destination-in';
+    x.drawImage(wmImg,0,0);
+    x.globalCompositeOperation='source-over';
+  }else{
+    const t=document.createElement('canvas');t.width=W;t.height=H;
+    const tx=t.getContext('2d');tx.drawImage(wmImg,0,0);
+    const id=tx.getImageData(0,0,W,H),d=id.data;
+    // 估算底色亮度（取样中位数），和底色拉开距离或带彩色的像素才算设计
+    const lums=[];
+    for(let i=0;i<d.length;i+=16)lums.push((d[i]+d[i+1]+d[i+2])/3);
+    lums.sort((a,b)=>a-b);
+    const med=lums[Math.floor(lums.length/2)]||200;
+    for(let i=0;i<d.length;i+=4){
+      const R=d[i],G=d[i+1],B=d[i+2],lum=(R+G+B)/3;
+      const mx=Math.max(R,G,B),mn=Math.min(R,G,B);
+      let a;
+      if(mode==='nonwhite')a=(Math.abs(lum-med)-16)*5+(mx-mn)*1.8;
+      else a=(med-lum-10)*4+(mx-mn)*2.2;
+      d[i]=d[i+1]=d[i+2]=0;d[i+3]=Math.min(255,Math.max(0,a));
+    }
+    tx.putImageData(id,0,0);
+    x.globalCompositeOperation='destination-in';x.drawImage(t,0,0);
+    x.globalCompositeOperation='source-over';
+  }
+}
+
+/* ---------- 显示与导出 ---------- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(o=>o.classList.remove('on'));
+  b.classList.add('on');view=b.dataset.view;show();
+});
+function show(){
+  const st=$('stage'),src={masked,wcard:card,card,wm:wmImg,base:baseImg}[view];
+  const ready=(view==='wm'&&wmImg)||(view==='base'&&baseImg)||((view==='card'||view==='masked')&&card.width);
+  $('empty').style.display=ready?'none':'block';
+  st.style.display=ready?'block':'none';
+  if(!ready)return;
+  const W=src.naturalWidth||src.width,H=src.naturalHeight||src.height;
+  st.width=W;st.height=H;
+  const x=st.getContext('2d');x.clearRect(0,0,W,H);x.drawImage(src,0,0);
+}
+function download(canvas,name){
+  if(!canvas.width){$('status').textContent='还没生成，先传两张图。';return}
+  const a=document.createElement('a');a.download=name;a.href=canvas.toDataURL('image/png');a.click();
+}
+$('dlCard').onclick=()=>download(card,'色卡.png');
+$('dlMasked').onclick=()=>download(masked,'蒙版预览.png');
+</script>
+</body>
+</html>
